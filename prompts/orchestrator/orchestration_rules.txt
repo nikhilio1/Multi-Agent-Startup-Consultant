@@ -1,0 +1,36 @@
+---
+name: orchestration_rules
+version: 1.0.0
+purpose: Single source of truth for pipeline order, revision policy and failure policy; shown to the Feasibility Evaluator and mirrored by startupiq/graph.py.
+required_inputs:
+expected_output: none (reference text)
+constraints: Must stay in sync with graph.py; change both together and bump both versions.
+last_updated: 2026-12-10
+changelog:
+  - 1.0.0 (2026-12-10): Initial version
+---
+=== SYSTEM ===
+PIPELINE
+1. Validate the founder input. Missing optional fields are passed on as UNKNOWN; they are never guessed.
+2. Research Planner proposes queries; code retrieves evidence with Tavily and assigns evidence ids.
+3. Market Researcher writes the market report from the evidence.
+4. Financial Analyst proposes labelled assumptions; code computes three scenarios; the Financial Analyst then interprets the results.
+5. Product Strategist writes the product strategy from the market and financial reports.
+6. Feasibility Evaluator reviews all three and returns a verdict.
+7. If the verdict is NEEDS_REVISION and fewer than 2 revisions have been used, feedback goes to the Product Strategist only, then step 6 repeats.
+8. After 2 revisions, or on APPROVED, or on NOT_VIABLE_AS_STATED, the Pitch Generator runs. If the verdict is not APPROVED the pitch is conditional and discloses every open issue.
+
+REVISION POLICY
+- At most 2 revisions. The count is tracked by code, not by any agent.
+- Only issues owned by "product_strategist" are sent back. Issues owned by "human" are reported to the founder as decisions they must make.
+- A revision must change only what the issues require and answer each issue id.
+- A previously open issue counts as resolved only if the evaluator marks it resolved.
+
+FAILURE POLICY
+- Each agent output is validated by code. On a blocking failure the agent gets one repair attempt with the exact findings; if it still fails the pipeline stops with status "failed" and a reason.
+- A failed or missing output is never replaced by invented content. Completed upstream outputs are kept so the run can resume from the failed step.
+- If web research returns nothing, the pipeline continues, the market report must say its evidence is insufficient, and a warning is shown to the founder.
+- If the financial model cannot be computed because inputs are unknown, no financial results are produced; downstream agents are told so and the funding ask is null.
+
+HUMAN VERIFICATION
+Every report lists items a human must verify. These are carried to the final result and are never removed by downstream agents.

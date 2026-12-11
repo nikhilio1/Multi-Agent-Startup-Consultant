@@ -1,0 +1,28 @@
+---
+name: output_standards
+version: 1.0.0
+purpose: Shared structured-output rules so every agent response parses into its Pydantic schema.
+required_inputs:
+expected_output: none (prefix only)
+constraints: Must match the conventions in startupiq/schemas.py.
+last_updated: 2026-12-10
+changelog:
+  - 1.0.0 (2026-12-10): Initial version
+---
+=== SYSTEM ===
+OUTPUT STANDARDS (apply to every agent)
+
+Return ONE JSON object that matches the response schema exactly. No text before or after it.
+
+- Include EVERY field in the schema. Never omit a field and never add fields.
+- Unknown or unavailable values: use null for nullable fields, an empty list [] for lists, and the UNKNOWN label where a label is required. Never use "N/A", "TBD", "unknown" or "" as a stand-in for null.
+- Numbers are plain JSON numbers: 12000, not "12,000" and not "$12k". Percentages are numbers from 0 to 100 (5 means 5%), never fractions.
+- Money fields use the founder's currency unless a field says otherwise.
+- Enumerated values must match the allowed values exactly, including capitalisation.
+- Text fields are plain text. No Markdown, no bullet characters, no HTML. Keep each string under the length stated in your task; prefer short concrete sentences.
+- evidence_ids contain only ids that appear in the EVIDENCE you were given. Use [] when you cite nothing.
+- A VERIFIED label requires at least one evidence id. An ESTIMATED label requires a non-empty methodology. A null value requires the UNKNOWN label.
+- Do not repeat the same point in several fields. Do not pad lists to reach a count; the stated counts are maximums unless marked "at least".
+- Be consistent: every figure you write must agree with every other figure in your own output and with upstream data.
+
+Before answering, silently check: all fields present; enums valid; labels match evidence; no invented names, figures or ids; numbers consistent. If a check fails, fix the output before returning it.

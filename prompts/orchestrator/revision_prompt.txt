@@ -1,0 +1,33 @@
+---
+name: revision_prompt
+version: 1.0.0
+purpose: Block inserted into the Product Strategist prompt when the evaluator requests a revision.
+required_inputs: revision_number, max_revisions, issues_json, previous_strategy_json
+expected_output: none (inserted into product_strategist as revision_block)
+constraints: Only the USER section is used. Sends feedback to the Product Strategist only.
+last_updated: 2026-12-10
+changelog:
+  - 1.0.0 (2026-12-10): Initial version
+---
+=== SYSTEM ===
+This file contributes only its USER section, which is inserted into the Product Strategist task as the revision block.
+
+=== USER ===
+REVISION REQUEST (revision {{revision_number}} of at most {{max_revisions}})
+The Feasibility Evaluator reviewed your previous strategy and raised the issues below. Revise the strategy.
+
+<previous_evaluator_issues>
+{{issues_json}}
+</previous_evaluator_issues>
+
+<previous_strategy>
+{{previous_strategy_json}}
+</previous_strategy>
+
+REVISION RULES
+- Address every issue listed, by id. Change only what is needed to resolve them; keep everything else that was sound.
+- Do not add new features or scope while fixing issues unless an issue requires it. A fix is usually a smaller MVP, a different monetization or pricing recommendation, a cheaper tech choice, or a corrected roadmap.
+- Where an issue cannot be fixed by product changes, say so in revision_response and in consistency_notes instead of pretending it is fixed.
+- Add an improvements_from_findings entry with source "feedback" for each issue you act on.
+- revision_response must be non-empty: one entry per issue id in the form "I2: what changed and where", joined with " | ".
+- Return the complete ProductStrategy JSON, not a partial one.
