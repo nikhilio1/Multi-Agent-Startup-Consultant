@@ -1,0 +1,5 @@
+pydantic>=2.7
+langgraph>=1.0
+google-genai>=1.0
+tavily-python>=0.5
+pytest>=8.0
