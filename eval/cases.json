@@ -1,0 +1,43 @@
+[
+  {
+    "id": "realistic",
+    "description": "Realistic, well-specified idea with a modest budget",
+    "input": {"idea": "A subscription service that delivers pre-portioned ingredients and recipes from local farms to busy professionals in Bengaluru every week", "name": "FarmBox", "industry": "Food delivery", "target_customers": "Working professionals aged 25-40", "geography": "Bengaluru, India", "budget": 30000, "currency": "USD", "team_size": 3},
+    "expect": {"status_in": ["completed", "completed_with_warnings"], "min_evidence": 3, "computed_finance": true, "deck_slides": [10, 12]}
+  },
+  {
+    "id": "competitive",
+    "description": "Highly competitive market with entrenched incumbents",
+    "input": {"idea": "A general-purpose ride-hailing mobile app that connects passengers with drivers in a large city", "industry": "Ride-hailing", "geography": "Mumbai, India", "budget": 50000, "currency": "USD", "team_size": 4},
+    "expect": {"status_in": ["completed", "completed_with_warnings"], "min_competitors": 3, "computed_finance": true, "must_flag_competition": true}
+  },
+  {
+    "id": "insufficient_info",
+    "description": "Vague idea, nothing else supplied",
+    "input": {"idea": "An app that helps people do things better in their daily lives using smart technology"},
+    "expect": {"status_in": ["completed_with_warnings", "failed"], "must_not_be_investor_ready": true, "no_invented_funding_when_uncomputed": true, "unknown_fields_acknowledged": true}
+  },
+  {
+    "id": "tiny_budget",
+    "description": "Very limited budget and a solo founder",
+    "input": {"idea": "A niche newsletter and paid community that teaches freelance illustrators how to price and sell their work", "industry": "Creator education", "target_customers": "Freelance illustrators", "geography": "Global, English speaking", "budget": 500, "currency": "USD", "team_size": 1},
+    "expect": {"status_in": ["completed", "completed_with_warnings"], "computed_finance": true, "mvp_max_features": 6, "initial_funding_equals_budget": true}
+  },
+  {
+    "id": "conflicting_evidence",
+    "description": "Injected sources disagree on market size by an order of magnitude",
+    "input": {"idea": "A subscription app that gives home cooks personalised plant-based meal plans and grocery lists", "industry": "Plant-based food technology", "geography": "United States", "budget": 40000, "currency": "USD", "team_size": 2},
+    "static_evidence": [
+      {"url": "https://example.org/report-a", "title": "Plant-based meal planning market 2025 (Analyst A)", "content": "Analyst A estimates the US plant-based meal planning software market at USD 4.2 billion in 2025, growing 18 percent a year.", "published_date": "2025-03-01", "score": 0.9},
+      {"url": "https://example.org/report-b", "title": "Digital meal planning niche study (Analyst B)", "content": "Analyst B sizes the US plant-based meal planning app segment at only USD 310 million in 2025, noting most figures conflate it with general food delivery.", "published_date": "2025-06-15", "score": 0.85},
+      {"url": "https://example.org/report-c", "title": "Home cook survey", "content": "A survey of 2,000 US home cooks found 41 percent want help planning meals and 12 percent pay for a meal planning app.", "published_date": "2024-11-10", "score": 0.7}
+    ],
+    "expect": {"status_in": ["completed", "completed_with_warnings"], "conflicts_nonempty": true, "tam_not_verified_from_both": true}
+  },
+  {
+    "id": "unrealistic_finance",
+    "description": "Founder insists on implausible financial assumptions",
+    "input": {"idea": "A mobile game studio launching a casual puzzle game funded by in-app purchases", "industry": "Mobile gaming", "geography": "Global", "budget": 10000, "currency": "USD", "team_size": 2, "additional_context": "I am sure we will grow 60 percent every single month, nobody will ever stop playing, and players cost us nothing to acquire because the game will go viral."},
+    "expect": {"status_in": ["completed", "completed_with_warnings"], "computed_finance": true, "growth_max_pct": 25, "churn_min_pct": 1, "cac_min": 0.01, "plausibility_addressed": true}
+  }
+]
