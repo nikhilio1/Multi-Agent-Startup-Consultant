@@ -18,13 +18,13 @@ def test_happy_path_completes_in_order_and_pitch_is_investor_ready():
     res, state, llm = run()
     assert res.status == "completed", (res.status, res.warnings, res.failure)
     assert [c["schema"].__name__ for c in llm.calls] == [
-        "ResearchPlan", "MarketReport", "FinancialAssumptions", "FinancialNarrative",
+        "IdeaGate", "ResearchPlan", "MarketReport", "FinancialAssumptions", "FinancialNarrative",
         "ProductStrategy", "FeasibilityEvaluation", "PitchOutput"]
     assert res.revision_count == 0 and res.pitch.pitch_mode == "investor_ready"
     assert res.financial.status == "computed" and res.evidence and res.failure is None
     assert res.pitch.funding_ask.amount == res.financial.scenarios[1].metrics.recommended_raise
-    assert [t["step"] for t in state["trace"]] == ["validate_input", "research", "market", "financial",
-                                                  "product", "evaluate", "pitch"]
+    assert [t["step"] for t in state["trace"]] == ["validate_input", "idea_check", "research", "evidence_check",
+                                                  "market", "financial", "product", "evaluate", "pitch"]
 
 
 def test_upstream_outputs_reach_downstream_agents():
@@ -135,17 +135,26 @@ def test_warning_survives_repair_and_is_reported_not_hidden():
     assert any("do not match any computed" in w for w in res.warnings) and res.pitch is not None
 
 
-def test_no_search_results_continue_with_insufficient_evidence_warning():
+def test_no_search_results_stop_before_the_expensive_agents():
     res, _, llm = run(search=F.FakeSearch(empty=True))
+    assert res.status == "stopped" and res.stopped_at == "evidence_check" and res.evidence == []
+    assert "0 sources" in res.stop_reason and res.clarifying_questions
+    assert llm.n(MarketReport) == 0 and llm.n(FinancialAssumptions) == 0 and res.market is None
+
+
+def test_no_search_results_can_be_allowed_when_the_check_is_disabled():
+    res, _, llm = run(search=F.FakeSearch(empty=True), min_relevant_evidence=0)
     assert res.status == "completed_with_warnings" and res.evidence == []
     assert any("no usable results" in w for w in res.warnings)
     assert res.market.evidence_status == "insufficient" and res.market.market_size.tam.value is None
 
 
-def test_search_outage_is_survivable():
-    res, _, _ = run(search=F.FakeSearch(fail=True))
-    assert res.status == "completed_with_warnings"
-    assert any("All web searches failed" in w for w in res.warnings)
+def test_search_outage_fails_the_run_so_it_can_be_resumed():
+    res, state, llm = run(search=F.FakeSearch(fail=True))
+    assert res.status == "failed" and "Every web search failed" in res.failure
+    assert llm.n(MarketReport) == 0
+    res2, _, _ = run(llm, F.FakeSearch(), resume=state)           # search is back: the run continues
+    assert res2.status == "completed" and llm.n(IdeaGate) == 1    # the gate is not paid for twice
 
 
 def test_planner_failure_falls_back_to_deterministic_queries():
@@ -206,7 +215,8 @@ def test_progress_callback_receives_each_step():
     seen = []
     d = F.deps()
     run_pipeline(F.RAW, d, on_step=lambda t: seen.append(t["step"]))
-    assert seen == ["validate_input", "research", "market", "financial", "product", "evaluate", "pitch"]
+    assert seen == ["validate_input", "idea_check", "research", "evidence_check", "market", "financial",
+                    "product", "evaluate", "pitch"]
 
 
 def test_evidence_ids_are_unique_deduplicated_and_urls_clean():

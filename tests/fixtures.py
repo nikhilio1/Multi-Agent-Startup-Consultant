@@ -25,6 +25,18 @@ def claim(text, ids, conf="medium"):
     return Claim(statement=text, label=lab(ids), evidence_ids=ids, methodology=None, confidence=conf)
 
 
+# ---------------------------------------------------------------- idea gate
+def idea_gate(idx, system, user):
+    """A CLEAR verdict that restates the founder's own words, like a faithful model."""
+    import json
+    m = re.search(r'<founder_input>\s*(\{.*?\})\s*</founder_input>', user, re.S)
+    data = json.loads(m.group(1)) if m else {}
+    return IdeaGate(verdict="CLEAR", offering=data.get("idea"), customer=data.get("target_customers"),
+                    problem=None if data.get("target_customers") else data.get("idea"),
+                    revenue_logic=None, missing_elements=["revenue"],
+                    clarifying_questions=[], reason="The text names an offering and a customer.")
+
+
 # ---------------------------------------------------------------- research planner
 def research_plan(*_):
     return ResearchPlan(queries=[
@@ -219,7 +231,7 @@ def pitch(idx, system, user, fin=None, null_ask=False):
 class FakeLLM:
     def __init__(self, evaluator_verdicts=("APPROVED",), **overrides):
         self.handlers: Dict[type, Callable] = {
-            ResearchPlan: research_plan, MarketReport: market, FinancialAssumptions: assumptions,
+            IdeaGate: idea_gate, ResearchPlan: research_plan, MarketReport: market, FinancialAssumptions: assumptions,
             FinancialNarrative: narrative, ProductStrategy: product,
             FeasibilityEvaluation: FakeEvaluator(list(evaluator_verdicts)), PitchOutput: pitch}
         self.handlers.update(overrides)
@@ -251,7 +263,7 @@ class FakeSearch:
             return []
         slug = re.sub(r"[^a-z0-9]+", "-", query.lower()).strip("-")
         return [{"url": f"https://example.org/{slug}/{i}?utm_source=x", "title": f"Result {i} for {query}",
-                 "content": f"Content about {query}. " * 5, "score": 1.0 - i / 10,
+                 "content": "Market size USD 5 billion. " + f"Content about {query}. " * 5, "score": 1.0 - i / 10,
                  "published_date": "2025-06-01" if i == 0 else None} for i in range(self.k)]
 
 

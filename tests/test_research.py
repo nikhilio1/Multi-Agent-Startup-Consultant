@@ -98,10 +98,10 @@ def test_one_failed_query_warns_but_does_not_abort():
 
 
 def test_total_outage_and_empty_results_have_distinct_warnings():
-    _, w1 = R.gather_evidence(Scripted(fail_on=["q1", "q2"]), plan("q1", "q2"), TODAY)
-    assert any("All web searches failed" in w for w in w1)
+    with pytest.raises(R.ResearchUnavailable, match="Every web search failed"):
+        R.gather_evidence(Scripted(fail_on=["q1", "q2"]), plan("q1", "q2"), TODAY)
     items, w2 = R.gather_evidence(Scripted(default=[]), plan("q1"), TODAY)
-    assert items == [] and w2 == ["Web research returned no usable results; the report will have no external evidence."]
+    assert items == [] and w2 == ["Web research returned no usable results."]
 
 
 def test_fallback_plan_is_valid_and_uses_known_fields():

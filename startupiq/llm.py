@@ -95,3 +95,46 @@ def _short(e: ValidationError, limit: int = 8) -> str:
     items = [f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}" for err in e.errors()[:limit]]
     more = len(e.errors()) - limit
     return "; ".join(items) + (f"; and {more} more" if more > 0 else "")
+
+
+# ----------------------------------------------------------------------------
+# Quota guard: stop before Google rejects the call, instead of burning retries
+# ----------------------------------------------------------------------------
+class QuotaExceeded(LLMError):
+    """The configured daily or per-minute call limit was reached."""
+
+
+class GuardedLLM:
+    """Counts model calls. Waits (up to `max_wait_s`) when the per-minute window is full and
+    raises QuotaExceeded when the daily limit is used up. A limit of 0 turns that limit off.
+    Counters live in memory only; nothing about the API key is stored."""
+
+    def __init__(self, inner: LLM, rpm: int = 10, rpd: int = 250, max_wait_s: float = 75.0,
+                 clock=time.monotonic, sleep=time.sleep):
+        self.inner, self.rpm, self.rpd, self.max_wait_s = inner, rpm, rpd, max_wait_s
+        self._clock, self._sleep = clock, sleep
+        self._recent: list = []
+        self.used_today = 0
+
+    @property
+    def remaining_today(self) -> Optional[int]:
+        return None if not self.rpd else max(0, self.rpd - self.used_today)
+
+    def generate_structured(self, system: str, user: str, schema: Type[T],
+                            temperature: float = 0.2, max_output_tokens: int = 8192) -> T:
+        if self.rpd and self.used_today >= self.rpd:
+            raise QuotaExceeded(f"The daily limit of {self.rpd} model calls is used up. "
+                                "Resume tomorrow, raise the limit in the sidebar, or use another key.")
+        if self.rpm:
+            now = self._clock()
+            self._recent = [t for t in self._recent if now - t < 60]
+            if len(self._recent) >= self.rpm:
+                wait = 60 - (now - self._recent[0]) + 0.5
+                if wait > self.max_wait_s:
+                    raise QuotaExceeded("The per-minute call limit was reached. Wait a minute, then resume.")
+                self._sleep(wait)
+                now = self._clock()
+                self._recent = [t for t in self._recent if now - t < 60]
+            self._recent.append(self._clock())
+        self.used_today += 1
+        return self.inner.generate_structured(system, user, schema, temperature, max_output_tokens)

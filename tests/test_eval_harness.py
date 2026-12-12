@@ -14,7 +14,8 @@ KNOWN_EXPECT_KEYS = {
     "status_in", "min_evidence", "computed_finance", "deck_slides", "min_competitors", "must_flag_competition",
     "must_not_be_investor_ready", "no_invented_funding_when_uncomputed", "unknown_fields_acknowledged",
     "mvp_max_features", "initial_funding_equals_budget", "conflicts_nonempty", "tam_not_verified_from_both",
-    "growth_max_pct", "churn_min_pct", "cac_min", "plausibility_addressed"}
+    "growth_max_pct", "churn_min_pct", "cac_min", "plausibility_addressed", "stopped_at_in",
+    "max_llm_calls"}
 CASES = json.loads((Path(E.HERE) / "cases.json").read_text(encoding="utf-8"))
 BY_ID = {c["id"]: c for c in CASES}
 
@@ -33,7 +34,8 @@ def case(**expect):
 # ------------------------------------------------------------------ cases.json
 def test_cases_file_defines_the_six_required_scenarios():
     assert [c["id"] for c in CASES] == ["realistic", "competitive", "insufficient_info", "tiny_budget",
-                                        "conflicting_evidence", "unrealistic_finance"]
+                                        "conflicting_evidence", "unrealistic_finance", "not_a_business",
+                                        "bottle_to_filament"]
 
 
 @pytest.mark.parametrize("c", CASES, ids=[c["id"] for c in CASES])
@@ -227,4 +229,4 @@ def test_main_rejects_unknown_case_ids_instead_of_silently_passing(eval_home, ca
 def test_main_records_prompt_versions_in_the_report(eval_home):
     E.main(["--dry-run", "--cases", "realistic"])
     js = json.loads(next((eval_home / "reports").glob("*.json")).read_text(encoding="utf-8"))
-    assert js["meta"]["prompts"]["agents/market_researcher"] == "1.0.0" and len(js["meta"]["prompts"]) == 12
+    assert js["meta"]["prompts"]["agents/market_researcher"] == "1.0.0" and len(js["meta"]["prompts"]) == 13

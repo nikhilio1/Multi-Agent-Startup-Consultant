@@ -22,7 +22,7 @@ Versioned prompts, schemas, validators, and a LangGraph orchestrator for the fou
 ```
 pip install -r requirements.txt
 cp .env.example .env        # fill in keys, then export them
-pytest                       # 85 tests, no keys needed
+pytest                       # 402 tests, no keys needed (~3 s)
 python -m eval.run_eval --dry-run          # harness wiring only
 python -m eval.run_eval                    # LIVE evaluation (needs keys)
 streamlit run examples/streamlit_page.py
@@ -50,3 +50,29 @@ result, state = run_pipeline({"idea": "..."}, Deps(GeminiLLM(), TavilySearch(), 
 - **Nothing here has run against live Gemini or Tavily.** Tests use scripted fakes. Run `python -m eval.run_eval`, read the report, and tune the prompts from real results.
 - `GEMINI_MODEL` defaults to `gemini-2.5-flash`; confirm the current model name in Google's docs.
 - Numeric grounding ignores figures under 1,000 and percentages; relevance of search results is judged by the model, not scored.
+
+## Tests
+`pytest` runs everything offline using scripted fakes (`tests/fixtures.py`): a fake Gemini that returns valid agent output and a fake Tavily. Install `requirements-dev.txt` for coverage (`pytest --cov=startupiq --cov=eval --cov-report=term-missing`, currently 99%).
+
+| File | What it protects |
+|---|---|
+| `test_prompts.py` | Prompt structure (A-J sections), metadata, placeholders, prompt-to-schema field drift, injection escaping |
+| `test_loader_edge.py` | Malformed prompt files, literal variable insertion, changelog/version drift guards |
+| `test_schemas.py` | Input sanitising and bounds, Gemini-safe output schemas (no defaults, no free-form maps), JSON round trips |
+| `test_finance_properties.py` | Accounting identities, monotonicity and "the recommended raise really prevents running out of cash" on seeded random inputs, plausibility-flag boundaries |
+| `test_finance_and_validators.py`, `test_validators_branches.py` | Every validator rule (evidence ids, labels, number grounding incl. Indian digit grouping, MoSCoW, verdict rules, pitch rules, guarantee language) |
+| `test_agents_runner.py` | Validate -> repair -> fail logic, resume-safe step functions, prompt contents per agent |
+| `test_llm.py`, `test_research.py` | Gemini retries/error mapping with no provider detail leaks; Tavily wrapper, URL hygiene, dedupe, failure tolerance |
+| `test_graph.py`, `test_graph_more.py` | Pipeline order, revision cap, resume after a failure at every step, final-status logic, isolation |
+| `test_eval_harness.py` | The six scenario definitions and the pass/fail logic of `eval/run_eval.py` |
+
+Tests were also checked by deliberately breaking the code (revision cap, resume guards, label checks, tax/churn/CAC/raise formulas) and confirming a test fails each time.
+
+## What changed in this version
+- **Idea gate.** Input is checked in three cheap stages before any agent runs: format, free rules (`startupiq/gates.py`), then one small Gemini call (`agents/idea_gatekeeper`). Personal goals, fiction, jokes and random text stop with zero API calls ("Adam wants to become a superhero" now stops immediately). Vague ideas stop with questions to answer.
+- **Evidence gate.** After the web search, the run stops if fewer than 2 sources match the idea, and shows only the sources found. Video, social and people-lookup pages are dropped.
+- **Your own API keys.** Enter the Gemini and Tavily keys in the sidebar. They stay in the browser session only: never written to disk or logs, and sent only to Google and Tavily. Environment variables are a fallback. A call limit (per minute and per day) protects your quota.
+- **Stricter checks.** Any "guarantee" wording is an error; VERIFIED figures must appear in the cited source; the buffer share in use of funds must equal the computed 16.67%; the "please verify" list is de-duplicated and capped at 10.
+- **Currency.** Choose "Auto (from geography)" to get INR for India with lakh/crore formatting.
+- **New UI.** `startupiq/ui/` (theme, components, app). Launch command is unchanged:
+  `python -m streamlit run examples/streamlit_page.py`. Install plotly: `pip install -r requirements.txt`.

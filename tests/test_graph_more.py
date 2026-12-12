@@ -93,8 +93,8 @@ def test_second_round_evaluator_sees_first_evaluation_and_trace_shows_the_loop()
     evals = [c["user"] for c in llm.calls if c["schema"] is FeasibilityEvaluation]
     assert "<previous_evaluation>\nnull\n" in evals[0]
     assert "MVP too large for budget" in evals[1].split("<previous_evaluation>")[1]
-    assert [t["step"] for t in state["trace"]] == ["validate_input", "research", "market", "financial", "product",
-                                                  "evaluate", "revise", "evaluate", "pitch"]
+    assert [t["step"] for t in state["trace"]] == ["validate_input", "idea_check", "research", "evidence_check", "market",
+                                                  "financial", "product", "evaluate", "revise", "evaluate", "pitch"]
     assert all(t["ok"] and t["seconds"] >= 0 for t in state["trace"])
 
 

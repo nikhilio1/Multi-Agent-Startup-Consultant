@@ -9,14 +9,16 @@ from typing import Callable, List, Optional, Sequence, Tuple, Type, TypeVar
 
 from pydantic import BaseModel
 
+from . import gates
 from . import validators as V
 from .finance_model import (allowed_numbers, compact_results, drivers_from_assumptions,
                             run_scenarios)
 from .llm import LLM, LLMError, OutputParseError
 from .prompt_loader import PromptError, data_block, load, render, untrusted
-from .research import Search, fallback_plan, gather_evidence
+from .research import (ResearchUnavailable, Search, count_relevant, fallback_plan, gather_evidence,
+                       score_relevance)
 from .schemas import (EvidenceItem, FeasibilityEvaluation, FinancialAssumptions,
-                      FinancialNarrative, FinancialReport, MarketReport, PitchOutput,
+                      FinancialNarrative, IdeaGate, FinancialReport, MarketReport, PitchOutput,
                       ProductStrategy, ResearchPlan, StartupInput)
 
 T = TypeVar("T", bound=BaseModel)
@@ -35,12 +37,23 @@ class InputError(Exception):
         self.messages = messages
 
 
+class Stop(Exception):
+    """The run ends early on purpose (not an error): the idea is not ready for analysis."""
+
+    def __init__(self, reason: str, questions: Optional[Sequence[str]] = None, stage: str = "",
+                 gate: Optional[IdeaGate] = None):
+        super().__init__(reason)
+        self.reason, self.stage, self.gate = reason, stage, gate
+        self.questions = list(dict.fromkeys(questions or []))
+
+
 @dataclass
 class Deps:
     llm: LLM
     search: Search
     today: date
     max_revisions: int = MAX_REVISIONS
+    min_relevant_evidence: int = 2      # sources that match the idea; 0 turns the evidence check off
 
 
 # ----------------------------------------------------------------------------
@@ -155,6 +168,25 @@ def step_validate_input(raw: dict) -> Tuple[StartupInput, List[str]]:
     return s, V.injection_warnings(s)
 
 
+def _context_text(startup: StartupInput) -> str:
+    return " ".join(x for x in (startup.industry, startup.target_customers, startup.business_model_hint) if x)
+
+
+def step_idea_check(deps: Deps, startup: StartupInput) -> Tuple[IdeaGate, List[str]]:
+    """Stage 2 and 3 of the gate: free rules first, then one small Gemini call.
+    Raises Stop when the idea is not ready; AgentFailure if the check itself cannot run."""
+    rule = gates.rule_check(startup.idea, _context_text(startup))
+    if rule.verdict != gates.OK:
+        raise Stop(rule.reason, rule.questions, stage="idea_check")
+    gate, warnings = run_structured(
+        deps.llm, "Idea Gatekeeper", "agents/idea_gatekeeper", _fvars(startup, deps.today), IdeaGate,
+        lambda g: V.validate_idea_gate(g, startup), temperature=0.0, max_output_tokens=1500)
+    if gate.verdict != "CLEAR":
+        raise Stop(gate.reason, gate.clarifying_questions
+                   or gates.clarifying_questions(gate.missing_elements), stage="idea_check", gate=gate)
+    return gate, warnings
+
+
 def step_research(deps: Deps, startup: StartupInput) -> Tuple[List[EvidenceItem], List[str]]:
     warnings: List[str] = []
     try:
@@ -164,8 +196,29 @@ def step_research(deps: Deps, startup: StartupInput) -> Tuple[List[EvidenceItem]
     except AgentFailure as e:
         plan = fallback_plan(startup, deps.today)
         warnings.append(f"The research planner failed ({e.reason[:120]}); generic search queries were used instead.")
-    evidence, w = gather_evidence(deps.search, plan, deps.today)
-    return evidence, warnings + w
+    try:
+        evidence, w = gather_evidence(deps.search, plan, deps.today)
+    except ResearchUnavailable as e:
+        raise AgentFailure("Web research", e.detail) from None
+    kws = gates.keywords(startup.idea, startup.industry or "", startup.target_customers or "")
+    return score_relevance(evidence, kws), warnings + w
+
+
+def step_evidence_check(deps: Deps, startup: StartupInput, evidence: List[EvidenceItem]) -> None:
+    """Stop before the expensive agents when the sources found do not match the idea."""
+    if deps.min_relevant_evidence <= 0:
+        return
+    kws = gates.keywords(startup.idea, startup.industry or "", startup.target_customers or "")
+    n = count_relevant(evidence, kws)
+    if n < deps.min_relevant_evidence:
+        raise Stop(
+            f"The web search found {n} source{'s' if n != 1 else ''} that match this idea "
+            f"(at least {deps.min_relevant_evidence} are needed). Without sources, the market and "
+            "finance agents would have to guess, so the run stopped here.",
+            ["Which specific product or service will you sell?",
+             "Which customers or industry do you serve, and in which place?",
+             "What would you call this type of business, for example 'food delivery' or 'online tutoring'?"],
+            stage="evidence_check")
 
 
 def step_market(deps: Deps, startup: StartupInput, evidence: List[EvidenceItem]) -> Tuple[MarketReport, List[str]]:

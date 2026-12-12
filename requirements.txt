@@ -1,5 +1,8 @@
-pydantic>=2.7
-langgraph>=1.0
-google-genai>=1.0
-tavily-python>=0.5
-pytest>=8.0
+pydantic
+langgraph
+google-genai
+tavily-python
+streamlit
+plotly
+pytest
+pytest-cov>=5.0

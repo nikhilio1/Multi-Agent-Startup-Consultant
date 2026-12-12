@@ -133,6 +133,21 @@ class EvidenceItem(BaseModel):
     snippet: str
     query_purpose: str = "other"
     retrieved_at: str = ""
+    relevance: Optional[float] = None       # share of the idea's keywords found in this source (0-1)
+
+
+# ----------------------------------------------------------------------------
+# Idea gatekeeper (runs before any research)
+# ----------------------------------------------------------------------------
+class IdeaGate(BaseModel):
+    verdict: Literal["CLEAR", "VAGUE", "NOT_A_BUSINESS"]
+    offering: Optional[str]                  # what is sold or provided, in the founder's words
+    customer: Optional[str]                  # who pays or uses it, in the founder's words
+    problem: Optional[str]                   # the need it addresses, in the founder's words
+    revenue_logic: Optional[str]             # how it earns money, only if the founder said so
+    missing_elements: List[str]
+    clarifying_questions: List[str]
+    reason: str
 
 
 # ----------------------------------------------------------------------------
@@ -306,7 +321,10 @@ class ScenarioMetrics(BaseModel):
     cac_payback_months: Optional[float]
     additional_capital_required: float       # shortfall beyond initial funding
     recommended_raise: float                 # shortfall + 20% buffer
+    customers_12m: float = 0.0
     customers_24m: float
+    buffer_amount: float = 0.0               # recommended_raise - shortfall
+    buffer_share_of_raise_pct: float = 0.0   # buffer as % of the raise (16.67 for a 20% buffer)
 
 
 class ScenarioResult(BaseModel):
@@ -463,7 +481,7 @@ class PitchOutput(BaseModel):
 # Final result returned by the orchestrator
 # ----------------------------------------------------------------------------
 class FinalResult(BaseModel):
-    status: Literal["completed", "completed_with_warnings", "failed"]
+    status: Literal["completed", "completed_with_warnings", "failed", "stopped"]
     startup: Optional[StartupInput]
     evidence: List[EvidenceItem]
     market: Optional[MarketReport]
@@ -475,9 +493,16 @@ class FinalResult(BaseModel):
     warnings: List[str]
     human_verification_needed: List[str]
     failure: Optional[str]
+    # Set when the run stopped early because the idea is not ready for analysis.
+    stop_reason: Optional[str] = None
+    clarifying_questions: List[str] = []
+    stopped_at: Optional[str] = None
+    idea_gate: Optional[IdeaGate] = None
 
     @model_validator(mode="after")
     def _failed_has_reason(self):
         if self.status == "failed" and not self.failure:
             raise ValueError("A failed result must carry a failure reason.")
+        if self.status == "stopped" and not self.stop_reason:
+            raise ValueError("A stopped result must carry a stop reason.")
         return self

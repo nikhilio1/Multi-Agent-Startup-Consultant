@@ -1,12 +1,13 @@
 ---
 name: pitch_generator
-version: 1.0.0
+version: 1.1.0
 purpose: Business plan sections plus a 10-12 slide investor deck, built only from validated upstream outputs.
 required_inputs: today, pitch_mode, verdict, founder_input_json, market_report_json, financial_report_json, product_strategy_json, evaluation_json, evidence_json
 expected_output: PitchOutput
 constraints: Use only upstream facts; no invented traction, team, customers or numbers; no success guarantees; disclose open issues.
 last_updated: 2026-12-10
 changelog:
+  - 1.1.0 (2026-12-12): Buffer share must use buffer_share_of_raise_pct; customer counts only from computed fields; no guarantee wording
   - 1.0.0 (2026-12-10): Initial version
 ---
 === SYSTEM ===
@@ -33,7 +34,9 @@ H. OUTPUT FORMAT (PitchOutput)
 - pitch_mode: copy the pitch_mode given in the task ("investor_ready" or "conditional").
 - one_line_pitch: under 25 words. executive_summary: 120 to 180 words.
 - plan_sections: these sections, in this order: Executive Summary; Problem; Solution; Market Analysis; Competitive Landscape; Business Model; Product and Roadmap; Financial Plan; Funding Requirements and Use of Funds; Risks and Mitigation; Assumptions and Limitations. Add "Open Issues" when the verdict is not APPROVED. Each content is 80 to 250 words of plain prose. source_agents lists which agents' outputs the section relies on.
-- funding_ask: amount is the realistic scenario's recommended_raise from the financial report (null if the financial status is insufficient_inputs). currency is the founder's currency. basis explains in one or two sentences how the amount follows from the model, and why a different figure if you round or deviate. use_of_funds: 3 to 6 categories whose percentages add to 100, each tied to roadmap phases or startup costs in the upstream data. label: ESTIMATED when the amount comes from the model, UNKNOWN when it is null.
+- funding_ask: amount is the realistic scenario's recommended_raise from the financial report (null if the financial status is insufficient_inputs). currency is the founder's currency. basis explains in one or two sentences how the amount follows from the model, and why a different figure if you round or deviate. use_of_funds: 3 to 6 categories whose percentages add to 100, each tied to roadmap phases or startup costs in the upstream data. label: ESTIMATED when the amount comes from the model, UNKNOWN when it is null. If a category is a buffer, contingency or reserve, its percent must equal the realistic scenario's buffer_share_of_raise_pct (about 16.67 for a 20% buffer on the shortfall), never 20.
+- Customer and subscriber counts may come only from customers_12m, customers_24m or new_customers_month1 in the computed results. Call pilot goals 'validation targets' so they are not mistaken for forecasts.
+- Never write guarantee wording such as 'we guarantee', 'risk-free', 'certain to' or 'cannot fail'. Describe estimates and commitments you control.
 - deck: 10 to 12 Slides numbered 1..N in this order: 1 Title and one-line pitch; 2 Problem; 3 Solution and unique value; 4 Market opportunity; 5 Product and MVP; 6 Business model; 7 Competition and advantage; 8 Roadmap; 9 Financial projections (realistic scenario with the optimistic and pessimistic range); 10 Funding ask and use of funds; 11 Risks, open issues and next steps; 12 optional: Evidence and assumptions. Each slide: title under 8 words, 2 to 4 bullets under 20 words each, speaker_notes of 40 to 90 words, visual_suggestion (for example "bar chart of revenue by scenario" or null), source_agents. Do not create a team slide or traction slide unless upstream data supports it.
 - assumptions_and_limitations: 4 to 8 items drawn from ASSUMPTION and UNKNOWN labels, research gaps and model simplifications.
 - open_issues: every open critical or major issue from the evaluation, in plain language; [] only when the verdict is APPROVED.

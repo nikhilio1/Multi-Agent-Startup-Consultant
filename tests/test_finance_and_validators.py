@@ -74,9 +74,9 @@ def test_plausibility_flags_catch_unrealistic_inputs():
 
 
 # ------------------------------------------------------------------ evidence / labels
-EV = [EvidenceItem(id="E1", url="https://a.org", title="t", snippet="s", published_date="2025-01-01"),
-      EvidenceItem(id="E2", url="https://b.org", title="t", snippet="s", published_date="2025-03-01"),
-      EvidenceItem(id="E3", url="https://c.org", title="t", snippet="s", published_date="2020-01-01")]
+EV = [EvidenceItem(id="E1", url="https://a.org", title="t", snippet="Market size USD 5 billion", published_date="2025-01-01"),
+      EvidenceItem(id="E2", url="https://b.org", title="t", snippet="Market size USD 5 billion", published_date="2025-03-01"),
+      EvidenceItem(id="E3", url="https://c.org", title="t", snippet="Market size USD 5 billion", published_date="2020-01-01")]
 
 
 def market_with(**kw):

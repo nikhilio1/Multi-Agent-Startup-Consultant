@@ -103,6 +103,8 @@ def simulate(d: Drivers, months: int = HORIZON_MONTHS) -> Tuple[List[MonthRow], 
     ltv = contribution / churn if churn > 0 else None
     min_row = min(rows, key=lambda r: r.cash_balance)
     shortfall = max(0.0, -min_row.cash_balance)
+    raise_amt = round(shortfall * (1 + RAISE_BUFFER), 2)
+    buffer_amt = round(raise_amt - round(shortfall, 2), 2)
     metrics = ScenarioMetrics(
         revenue_12m=round(sum(r.revenue for r in rows[:12]), 2),
         revenue_24m=round(sum(r.revenue for r in rows), 2),
@@ -118,8 +120,11 @@ def simulate(d: Drivers, months: int = HORIZON_MONTHS) -> Tuple[List[MonthRow], 
         ltv_to_cac=round(ltv / d.cac, 2) if ltv is not None and d.cac > 0 else None,
         cac_payback_months=round(d.cac / contribution, 2) if contribution > 0 and d.cac > 0 else None,
         additional_capital_required=round(shortfall, 2),
-        recommended_raise=round(shortfall * (1 + RAISE_BUFFER), 2),
+        recommended_raise=raise_amt,
+        customers_12m=rows[11].customers if len(rows) >= 12 else rows[-1].customers,
         customers_24m=rows[-1].customers,
+        buffer_amount=buffer_amt,
+        buffer_share_of_raise_pct=round(buffer_amt / raise_amt * 100, 2) if raise_amt > 0 else 0.0,
     )
     return rows, metrics
 

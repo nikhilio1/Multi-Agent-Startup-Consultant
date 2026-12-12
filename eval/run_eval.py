@@ -22,7 +22,7 @@ from startupiq.prompt_loader import all_prompt_names, load
 from startupiq.schemas import FinalResult, Label
 
 HERE = Path(__file__).resolve().parent
-EXPECTED_CALLS = {"ResearchPlan": 1, "MarketReport": 1, "FinancialAssumptions": 1, "FinancialNarrative": 1}
+EXPECTED_CALLS = {"IdeaGate": 1, "ResearchPlan": 1, "MarketReport": 1, "FinancialAssumptions": 1, "FinancialNarrative": 1}
 
 
 class CountingLLM:
@@ -69,7 +69,13 @@ def check(res: FinalResult, case: dict) -> List[str]:
     e, fails = case["expect"], []
     if "status_in" in e and res.status not in e["status_in"]:
         fails.append(f"status {res.status} not in {e['status_in']} ({res.failure or ''})")
-    if res.status == "failed":
+    if "stopped_at_in" in e and res.stopped_at not in e["stopped_at_in"]:
+        fails.append(f"stopped at {res.stopped_at!r}, expected one of {e['stopped_at_in']}")
+    if res.status in ("failed", "stopped"):
+        if res.status == "stopped" and not res.clarifying_questions:
+            fails.append("the run stopped without telling the founder what to clarify")
+        if res.status == "stopped" and (res.market or res.financial or res.product or res.pitch):
+            fails.append("agents ran although the run stopped early")
         return fails                      # nothing else is checkable
     fin, mk, pr, pitch = res.financial, res.market, res.product, res.pitch
     if "min_evidence" in e and len(res.evidence) < e["min_evidence"]:
@@ -130,9 +136,12 @@ def run_case(case: dict, make_deps, repairs_budget=EXPECTED_CALLS) -> dict:
     lc = label_counts(res)
     graded = lc["VERIFIED"] + lc["ESTIMATED"] + lc["ASSUMPTION"] + lc["UNKNOWN"]
     failures = check(res, case)
+    cap = case["expect"].get("max_llm_calls")
+    if cap is not None and sum(counts.values()) > cap:
+        failures.append(f"{sum(counts.values())} model calls were made; at most {cap} allowed")
     return {
         "id": case["id"], "description": case["description"], "passed": not failures, "failures": failures,
-        "status": res.status, "failure_reason": res.failure, "seconds": round(time.time() - t0, 1),
+        "status": res.status, "failure_reason": res.failure, "stopped_at": res.stopped_at, "seconds": round(time.time() - t0, 1),
         "revision_count": res.revision_count, "verdict": res.evaluation.verdict if res.evaluation else None,
         "pitch_mode": res.pitch.pitch_mode if res.pitch else None, "evidence_items": len(res.evidence),
         "llm_calls": counts, "repair_attempts": repairs, "labels": lc,
@@ -171,6 +180,10 @@ def main(argv=None) -> int:
     cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
     if args.cases:
         want = set(args.cases.split(","))
+        unknown = want - {c["id"] for c in cases}
+        if unknown:
+            print(f"Unknown case id(s): {sorted(unknown)}. Available: {[c['id'] for c in cases]}", file=sys.stderr)
+            return 2
         cases = [c for c in cases if c["id"] in want]
     if args.dry_run:
         sys.path.insert(0, str(HERE.parent))
@@ -180,7 +193,7 @@ def main(argv=None) -> int:
             llm = CountingLLM(F.FakeLLM())
             holder["llm"] = llm
             search = StaticSearch(case["static_evidence"]) if "static_evidence" in case else F.FakeSearch()
-            return A.Deps(llm=llm, search=search, today=F.TODAY)
+            return A.Deps(llm=llm, search=search, today=F.TODAY, min_relevant_evidence=0)
         model = "scripted-fakes"
     else:
         from startupiq.llm import GeminiLLM
